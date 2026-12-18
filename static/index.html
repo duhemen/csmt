@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CSMT   Sovereign Geospatial PQC Cloud</title>
+    <script src="/vendor/tailwind.js"></script>
+    <link rel="stylesheet" href="/vendor/leaflet.css" />
+    <script src="/vendor/leaflet.js"></script>
+    <link rel="stylesheet" href="/css/custom.css" />
+</head>
+<body class="select-none">
+    <!-- KANVAS PETA GEOSPASIAL FULLSCREEN -->
+    <div id="map"></div>
+
+    <!-- TOP FLOATING COMMAND BAR -->
+    <header class="fixed top-4 left-4 right-4 z-30 glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-sky-500/25">
+                CS
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-base tracking-tight text-white">CSMT Spatial Vault</h1>
+                    <span class="px-2 py-0.5 text-[10px] font-mono-code rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        ML-KEM-1024 + ML-DSA-65
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400">Centralized-Distributed Post-Quantum Cloud Indonesia</p>
+            </div>
+        </div>
+
+        <!-- AI SEMANTIC OMNI-SEARCH -->
+        <div class="relative flex-1 max-w-xl min-w-[260px]">
+            <form id="ai-search-form" class="flex items-center">
+                <input id="ai-search-input" type="text" placeholder="  AI Semantic Search (cari makna dokumen lintas zona)..."
+                    class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-sky-400 rounded-xl pl-4 pr-24 py-2 text-sm text-slate-100 placeholder-slate-400 outline-none transition" />
+                <button type="submit" class="absolute right-1.5 px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
+                    Cari AI
+                </button>
+            </form>
+            <div id="ai-search-dropdown" class="hidden absolute left-0 right-0 mt-2 glass-panel rounded-xl p-3 max-h-80 overflow-y-auto z-50">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2 mb-2">
+                    <span class="text-xs font-semibold text-sky-400">Hasil AI Vector Search (pgvector 768-dim)</span>
+                    <button type="button" onclick="document.getElementById('ai-search-dropdown').classList.add('hidden')" class="text-xs text-slate-400 hover:text-white">  Tutup</button>
+                </div>
+                <div id="ai-search-results" class="space-y-2 text-xs"></div>
+            </div>
+        </div>
+
+        <!-- VIEW SWITCHER & USER SESSION -->
+        <div class="flex items-center gap-2">
+            <div class="bg-slate-900/90 p-1 rounded-xl border border-slate-700/70 flex items-center gap-1">
+                <button id="btn-view-map" onclick="switchView('map')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition">
+                      Peta Zonasi
+                </button>
+                <button id="btn-view-files" onclick="switchView('files')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                      File Workspace
+                </button>
+                <button id="btn-view-admin" onclick="switchView('admin')" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition">
+                      Admin RBAC
+                </button>
+            </div>
+
+            <div id="user-badge-box" class="hidden items-center gap-2 pl-2 border-l border-slate-700/80">
+                <div class="text-right">
+                    <div id="user-email-label" class="text-xs font-semibold text-white">user@csmt.id</div>
+                    <div class="flex items-center justify-end gap-1.5">
+                        <span id="user-role-badge" class="text-[10px] font-mono-code px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">USER</span>
+                        <span id="user-quota-label" class="text-[10px] font-mono-code text-slate-400">0 MB</span>
+                    </div>
+                </div>
+                <button onclick="openPasswordModal()" title="Ganti Password Zero-Knowledge Re-wrap" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs"> </button>
+                <button onclick="logoutUser()" title="Logout & Hapus RAM Vault" class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-semibold">Logout</button>
+            </div>
+            <button id="btn-open-auth" onclick="showAuthModal()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs shadow-lg shadow-sky-500/20">
+                Masuk / Daftar PQC
+            </button>
+        </div>
+    </header>
+    <!-- BOTTOM TELEMETRY BAR (MODE PETA) -->
+    <div id="map-telemetry" class="fixed bottom-4 left-4 z-20 glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-5 text-xs">
+        <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-slate-300">Vault: <strong id="tel-vault" class="text-emerald-400 font-mono-code">LOCKED</strong></span>
+        </div>
+        <div class="h-4 w-px bg-slate-700"></div>
+        <div>Zona Aktif Anda: <strong id="tel-zones" class="text-sky-400 font-mono-code">0 Provinsi</strong></div>
+        <div class="h-4 w-px bg-slate-700"></div>
+        <div>Total Dokumen Akses: <strong id="tel-docs" class="text-white font-mono-code">0 File</strong></div>
+        <div class="h-4 w-px bg-slate-700"></div>
+        <div class="text-slate-400">Klik poligon provinsi di peta untuk membuka brankas wilayah</div>
+    </div>
+
+    <!-- REGIONAL SLIDE-OVER DRAWER (SAAT KLIK POLIGON PETA) -->
+    <aside id="region-drawer" class="fixed top-24 bottom-4 right-4 w-full max-w-md z-30 glass-panel rounded-2xl p-5 flex flex-col transform translate-x-[120%] transition-transform duration-300">
+        <div class="flex items-start justify-between border-b border-slate-700/80 pb-3">
+            <div>
+                <span id="drawer-region-code" class="text-[11px] font-mono-code px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">PROV-00</span>
+                <h2 id="drawer-region-name" class="text-lg font-bold text-white mt-1">Nama Provinsi</h2>
+                <p id="drawer-region-sub" class="text-xs text-slate-400">Dokumen terenkripsi yang diizinkan pada zona ini</p>
+            </div>
+            <button onclick="closeRegionDrawer()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs"> </button>
+        </div>
+
+        <div id="drawer-upload-bar" class="mt-3 flex items-center justify-between gap-2 bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/60">
+            <span class="text-xs text-slate-300">Unggah dokumen ke zona ini:</span>
+            <button onclick="openUploadModalForCurrentRegion()" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
+                + Upload PQC
+            </button>
+        </div>
+
+        <div id="drawer-file-list" class="mt-3 flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+    </aside>
+
+    <!-- FULL FILE WORKSPACE DASHBOARD (RBAC) -->
+    <main id="view-files" class="hidden fixed inset-0 top-24 z-20 px-4 pb-4 overflow-hidden">
+        <div class="max-w-7xl mx-auto h-full glass-panel rounded-2xl p-5 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/80 pb-4">
+                <div class="flex items-center gap-2">
+                    <button id="tab-shared-files" onclick="switchFileTab('shared')" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 text-slate-950 transition">
+                          Shared With Me (Distribusi Pusat)
+                    </button>
+                    <button id="tab-my-files" onclick="switchFileTab('mine')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white transition">
+                          My Regional Vault (Milik Saya)
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="filter-region-select" onchange="renderWorkspace()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none">
+                        <option value="">  Semua Zona Provinsi</option>
+                    </select>
+                    <button id="btn-new-folder" onclick="promptCreateFolder()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white">
+                        + Folder Baru
+                    </button>
+                    <button id="btn-open-upload" onclick="openUploadModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:opacity-95 text-slate-950 font-bold text-xs shadow-lg shadow-sky-500/20">
+                          Upload & Enkripsi PQC
+                    </button>
+                </div>
+            </div>
+
+            <div id="workspace-breadcrumb" class="hidden py-2.5 px-1 flex items-center gap-2 text-xs text-slate-400 border-b border-slate-800"></div>
+
+            <div class="flex-1 overflow-y-auto mt-3 pr-1">
+                <div id="workspace-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+        </div>
+    </main>
+    <!-- ADMIN RBAC CONSOLE (KHUSUS ROLE: ADMIN / PUSAT) -->
+    <section id="view-admin" class="hidden fixed inset-0 top-24 z-20 px-4 pb-4 overflow-hidden">
+        <div class="max-w-6xl mx-auto h-full glass-panel rounded-2xl p-5 flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-amber-300">  Pusat Kendali Admin & Otoritas RBAC</h2>
+                    <p class="text-xs text-slate-400">Kelola peran (admin/user), status aktif akun daerah, dan kuota penyimpanan PQC</p>
+                </div>
+                <button onclick="loadAdminUsers()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white">  Muat Ulang</button>
+            </div>
+            <div class="flex-1 overflow-auto mt-4">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-700 text-slate-400 uppercase font-mono-code">
+                            <th class="py-2.5 px-3">Email Akun</th>
+                            <th class="py-2.5 px-3">Peran (Role)</th>
+                            <th class="py-2.5 px-3">Status</th>
+                            <th class="py-2.5 px-3">Terpakai / Kuota</th>
+                            <th class="py-2.5 px-3 text-right">Aksi RBAC</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-users-tbody" class="divide-y divide-slate-800"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- MODAL AUTH (LOGIN / REGISTER) -->
+    <div id="auth-modal" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl w-full max-w-md p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 id="auth-modal-title" class="text-lg font-bold text-white">Buka Brankas Zero-Knowledge</h3>
+                    <p class="text-xs text-slate-400">Autentikasi PQC ML-DSA-65 + Dekapsulasi Kunci ML-KEM-1024</p>
+                </div>
+                <button onclick="hideAuthModal()" class="text-slate-400 hover:text-white text-sm"> </button>
+            </div>
+            <div class="flex gap-2 bg-slate-900 p-1 rounded-xl mb-4">
+                <button id="auth-tab-login" onclick="setAuthMode('login')" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950">Masuk (Login)</button>
+                <button id="auth-tab-register" onclick="setAuthMode('register')" class="flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-300">Daftar Akun Baru</button>
+            </div>
+            <form id="auth-form" class="space-y-3">
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Email Identitas</label>
+                    <input id="auth-email" type="email" required placeholder="pusat@csmt.id atau kaltim@csmt.id" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-sky-400" />
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Password Master (KEK Derivation)</label>
+                    <input id="auth-password" type="password" required minlength="6" placeholder=" " class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-sky-400" />
+                </div>
+                <button type="submit" id="auth-submit-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/20 mt-2">
+                    Autentikasi & Buka Vault
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL UPLOAD ZONASI PQC -->
+    <div id="upload-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl w-full max-w-md p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-bold text-white">  Enkripsi & Unggah Dokumen PQC</h3>
+                <button onclick="closeUploadModal()" class="text-slate-400 hover:text-white"> </button>
+            </div>
+            <form id="upload-form" class="space-y-3">
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Zona / Provinsi Tujuan</label>
+                    <select id="upload-region-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-sky-400"></select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Pilih Berkas (Otomatis dienkripsi ML-KEM-1024 + AES-256-GCM)</label>
+                    <input id="upload-file-input" type="file" required class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-500 file:text-slate-950 hover:file:bg-sky-400 bg-slate-900 border border-slate-700 rounded-xl p-1.5" />
+                </div>
+                <label class="flex items-center gap-2 text-xs text-slate-300 pt-1">
+                    <input id="upload-auto-index" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+                    <span>Otomatis indeks teks dokumen ke AI Semantic Search (pgvector)</span>
+                </label>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
+                    Enkripsi & Simpan ke Brankas
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL SHARE PQC (ZERO-KNOWLEDGE RE-ENCAPSULATION) -->
+    <div id="share-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl w-full max-w-lg p-6">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h3 class="text-base font-bold text-white">  Distribusi PQC Zero-Knowledge Sharing</h3>
+                    <p id="share-file-title" class="text-xs text-sky-400 font-mono-code mt-0.5">dokumen.txt</p>
+                </div>
+                <button onclick="closeShareModal()" class="text-slate-400 hover:text-white"> </button>
+            </div>
+            <form id="share-form" class="flex flex-wrap gap-2 mb-4">
+                <input id="share-target-email" type="email" required placeholder="Email akun penerima daerah..." class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-sky-400" />
+                <select id="share-permission" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                    <option value="viewer">Viewer (Baca/Unduh)</option>
+                    <option value="editor">Editor (Kelola)</option>
+                </select>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">Bagikan PQC</button>
+            </form>
+            <div class="border-t border-slate-700/80 pt-3">
+                <div class="text-xs font-semibold text-slate-300 mb-2">Penerima Aktif (Re-Encapsulated ML-KEM-1024):</div>
+                <div id="share-recipients-list" class="space-y-2 max-h-48 overflow-y-auto text-xs"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL GANTI PASSWORD RE-WRAP -->
+    <div id="password-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl w-full max-w-sm p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-white">  Ganti Password (Zero-Knowledge Re-wrap)</h3>
+                <button onclick="document.getElementById('password-modal').classList.add('hidden')" class="text-slate-400 hover:text-white"> </button>
+            </div>
+            <form id="password-form" class="space-y-3">
+                <input id="old-password" type="password" required placeholder="Password saat ini" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+                <input id="new-password" type="password" required minlength="6" placeholder="Password baru (min. 6 karakter)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+                <button type="submit" class="w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs">Re-Wrap Kunci Privat & Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/map.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>

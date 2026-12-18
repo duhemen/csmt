@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSMT Vault Sync</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --border: #222d40;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+    .brand span { font-size: 12px; color: var(--muted); }
+    .badge {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(245, 158, 11, 0.15); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    .badge.active {
+      background: rgba(16, 185, 129, 0.15); color: var(--green); border-color: rgba(16, 185, 129, 0.35);
+    }
+    .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 16px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .card h2 { margin: 0 0 12px 0; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 10px; }
+    input[type="text"], input[type="password"], input[type="number"] {
+      width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: #090d14; color: var(--text); font-size: 13px;
+    }
+    .row-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    button {
+      padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #1c2638; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.12); }
+    button.primary { background: #0284c7; border-color: #0369a1; }
+    button.success { background: #059669; border-color: #047857; }
+    button.danger { background: #dc2626; border-color: #b91c1c; }
+    #logBox {
+      background: #070a10; border: 1px solid var(--border); border-radius: 6px;
+      height: 360px; overflow-y: auto; padding: 10px; font-family: Consolas, monospace;
+      font-size: 11.5px; line-height: 1.5; color: #cbd5e1; white-space: pre-wrap;
+    }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🛡️ CSMT Vault Sync</h1>
+      <span>Post-Quantum Encrypted Sync Client (ML-KEM-1024 + ML-DSA-65 + BLAKE3)</span>
+    </div>
+    <div id="statusBadge" class="badge">⏸️ Dijeda</div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Konfigurasi Akun & Brankas</h2>
+      <label>URL Server CSMT</label>
+      <input type="text" id="serverUrl" placeholder="https://127.0.0.1:9443" />
+
+      <label>Email Akun</label>
+      <input type="text" id="email" placeholder="pusat@csmt.id" />
+
+      <label>Password Akun</label>
+      <input type="password" id="password" placeholder="Masukkan password akun CSMT" />
+
+      <label>Direktori Lokal CSMT-Vault</label>
+      <input type="text" id="vaultDir" />
+
+      <label>Interval Sinkronisasi Berkala (detik)</label>
+      <input type="number" id="intervalSecs" value="30" min="5" />
+
+      <div class="row-check">
+        <input type="checkbox" id="autoStart" checked />
+        <span>Otomatis jalankan sinkronisasi saat aplikasi dibuka</span>
+      </div>
+
+      <div class="actions">
+        <button class="primary" onclick="saveSettings()">💾 Simpan Konfigurasi</button>
+        <button onclick="openVault()">📂 Buka CSMT-Vault</button>
+      </div>
+      <div id="saveNote" class="hint">Konfigurasi tersimpan otomatis di folder AppData/Config sistem.</div>
+    </div>
+
+    <div class="card">
+      <h2>Kontrol & Log Aktivitas Real-Time</h2>
+      <div class="actions" style="margin-top:0; margin-bottom:12px;">
+        <button class="success" onclick="startSync()">▶️ Mulai Real-Time</button>
+        <button class="danger" onclick="stopSync()">⏸️ Jeda</button>
+        <button onclick="syncNow()">🔄 Sync Sekarang</button>
+      </div>
+      <div id="logBox">Memuat status agen sinkronisasi...</div>
+      <div class="hint">Menutup jendela (X) akan meminimalkan aplikasi ke System Tray.</div>
+    </div>
+  </div>
+
+  <script>
+    const { invoke } = window.__TAURI__.core;
+    const { listen } = window.__TAURI__.event;
+
+    function setBadge(running) {
+      const el = document.getElementById('statusBadge');
+      if (running) {
+        el.textContent = '🟢 Sinkronisasi Aktif';
+        el.classList.add('active');
+      } else {
+        el.textContent = '⏸️ Dijeda';
+        el.classList.remove('active');
+      }
+    }
+
+    function appendLogLine(line) {
+      const box = document.getElementById('logBox');
+      box.textContent += (box.textContent ? '\n' : '') + line;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function init() {
+      const cfg = await invoke('load_config');
+      document.getElementById('serverUrl').value = cfg.server_url;
+      document.getElementById('email').value = cfg.email;
+      document.getElementById('password').value = cfg.password;
+      document.getElementById('vaultDir').value = cfg.local_vault_dir;
+      document.getElementById('intervalSecs').value = cfg.sync_interval_secs;
+      document.getElementById('autoStart').checked = cfg.auto_start_sync;
+
+      const status = await invoke('get_status');
+      setBadge(status.running);
+      document.getElementById('logBox').textContent = status.logs.join('\n') || 'Siap.';
+
+      await listen('sync-log', (e) => appendLogLine(e.payload));
+      await listen('sync-state', (e) => setBadge(e.payload));
+    }
+
+    async function saveSettings() {
+      try {
+        const cfg = {
+          server_url: document.getElementById('serverUrl').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value,
+          local_vault_dir: document.getElementById('vaultDir').value.trim(),
+          ca_cert_path: null,
+          allow_insecure_localhost: true,
+          sync_interval_secs: parseInt(document.getElementById('intervalSecs').value || '30', 10),
+          auto_start_sync: document.getElementById('autoStart').checked
+        };
+        const savedPath = await invoke('save_config', { cfg });
+        document.getElementById('saveNote').textContent = '✅ Tersimpan di: ' + savedPath;
+      } catch (err) {
+        alert('Gagal menyimpan: ' + err);
+      }
+    }
+
+    async function startSync() {
+      try { await invoke('start_sync'); } catch (err) { alert(err); }
+    }
+    async function stopSync() {
+      try { await invoke('stop_sync'); } catch (err) { alert(err); }
+    }
+    async function syncNow() {
+      try { await invoke('sync_now'); } catch (err) { alert(err); }
+    }
+    async function openVault() {
+      try { await invoke('open_vault_folder'); } catch (err) { alert(err); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,4 +1,5 @@
-pub mod api;
+﻿pub mod api;
+pub mod auth;
 pub mod config;
 pub mod crypto;
 pub mod db;
@@ -42,9 +43,13 @@ async fn main() {
         .await
         .expect("Gagal terhubung ke PostgreSQL. Pastikan Docker/PostgreSQL sudah aktif!");
 
+    // 5. Bangkitkan pasangan kunci ML-DSA-65 server untuk penandatanganan PQC Session Token
+    let auth_keys = auth::ServerAuthKeys::generate();
+
     let state = api::AppState {
         db: pool,
         config: cfg.clone(),
+        auth_keys,
     };
 
     let tls_config = RustlsConfig::from_pem_file(cert_path, key_path)

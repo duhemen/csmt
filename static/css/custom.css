@@ -1,0 +1,64 @@
+@import url('https://googleapis.com');
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: #060b14;
+    color: #e2e8f0;
+    overflow: hidden;
+}
+
+.font-mono-code {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.glass-panel {
+    background: rgba(11, 18, 32, 0.82);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(56, 189, 248, 0.18);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+
+.glass-card {
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    transition: all 0.2s ease;
+}
+
+.glass-card:hover {
+    border-color: rgba(56, 189, 248, 0.45);
+    transform: translateY(-1px);
+}
+
+#map {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: #060b14;
+}
+
+.leaflet-container {
+    background: #060b14 !important;
+    font-family: 'Inter', sans-serif !important;
+}
+
+.leaflet-tooltip.region-tooltip {
+    background: rgba(11, 18, 32, 0.94);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #f8fafc;
+    border-radius: 8px;
+    padding: 6px 10px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    font-size: 12px;
+}
+
+.leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before, .leaflet-tooltip-right:before {
+    display: none;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.3); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.6); }

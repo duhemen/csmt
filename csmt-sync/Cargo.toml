@@ -1,0 +1,9 @@
+﻿[workspace]
+resolver = "2"
+members = [
+    "crates/csmt-sync-core",
+    "crates/csmt-sync-cli",
+    "crates/csmt-sync-app",
+]
+
+

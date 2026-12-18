@@ -1,0 +1,7 @@
+csmt-sync/
+target/
+storage_data/
+.git/
+*.txt
+*.log
+.env

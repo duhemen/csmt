@@ -1,10 +1,52 @@
-/target
-/storage_data
+# Rust & Cargo build artifacts (root & csmt-sync)
+target/
+**/target/
+**/*.rs.bk
+
+# Node / Frontend dependencies & build
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Tauri & Installer binaries
+*.msi
+*.exe
+*.dmg
+*.deb
+*.AppImage
+
+# Environment, Certificates, & Private Keys (PENTING: Repo Publik)
 .env
+.env.*
+certs/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
 
+# Local Storage, Database, & Logs
+storage_data/
+pgdata/
+*.db
+*.sqlite
 
-# Added by cargo
-#
-# already existing elements were commented out
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
 
-#/target
+# Session Logs & Personal Development Notes
+sesi_log_*.md
+coretan.md
+pembuka_kunci_*.md
+Laporan_Siber_Kalteng_*.txt
+
+# Session Logs & Raw Phase Reports
+sesi_log_*.md
+coretan.md
+pembuka_kunci_*.md
+Laporan_Siber_Kalteng_*.txt
+docs/laporan_fase*.md

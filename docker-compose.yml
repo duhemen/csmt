@@ -1,17 +1,43 @@
 services:
-  postgres:
-    image: pgvector/pgvector:pg17
-    container_name: csmt-postgres
+  csmt-db-prod:
+    image: pgvector/pgvector:pg16
+    container_name: csmt-postgres-prod
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: csmt_prod_password
       POSTGRES_DB: csmt_db
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d
+      - csmt_pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d csmt_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  csmt-core:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: csmt-core-prod
+    restart: unless-stopped
+    depends_on:
+      csmt-db-prod:
+        condition: service_healthy
+    environment:
+      SERVER_HOST: "0.0.0.0"
+      SERVER_PORT: "8443"
+      STORAGE_DIR: "/app/storage_data"
+      DATABASE_URL: "postgres://postgres:csmt_prod_password@csmt-db-prod:5432/csmt_db"
+      RUST_LOG: "info"
+    ports:
+      - "9443:8443"
+    volumes:
+      - ./certs:/app/certs
+      - ./storage_data:/app/storage_data
 
 volumes:
-  pgdata:
+  csmt_pgdata:

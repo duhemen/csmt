@@ -1,4 +1,4 @@
-use aes_gcm::{
+﻿use aes_gcm::{
     aead::{Aead, KeyInit, OsRng},
     Aes256Gcm, Nonce,
 };
@@ -143,6 +143,50 @@ pub fn verify_and_decrypt_pqe(
         .map_err(|_| "Gagal mendekripsi data file")
 }
 
+use argon2::Argon2;
+
+/// 4. Turunkan Key Encryption Key (KEK) 32-byte dari password & key_salt menggunakan Argon2id
+pub fn derive_kek_from_password(password: &str, key_salt: &[u8]) -> Result<[u8; 32], &'static str> {
+    let mut kek = [0u8; 32];
+    Argon2::default()
+        .hash_password_into(password.as_bytes(), key_salt, &mut kek)
+        .map_err(|_| "Gagal menurunkan KEK dengan Argon2id")?;
+    Ok(kek)
+}
+
+/// 5. Bungkus (enkripsi) kunci privat menggunakan KEK dengan AES-256-GCM (hasil: 12-byte nonce || ciphertext)
+pub fn wrap_private_key(plaintext_key: &[u8], kek: &[u8; 32]) -> Result<Vec<u8>, &'static str> {
+    let mut rng = OsRng;
+    let cipher = Aes256Gcm::new_from_slice(kek).map_err(|_| "KEK AES-256 tidak valid")?;
+
+    let mut nonce_bytes = [0u8; 12];
+    rng.fill_bytes(&mut nonce_bytes);
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let ciphertext = cipher
+        .encrypt(nonce, plaintext_key)
+        .map_err(|_| "Gagal mengenkripsi kunci privat dengan KEK")?;
+
+    let mut wrapped = Vec::with_capacity(12 + ciphertext.len());
+    wrapped.extend_from_slice(&nonce_bytes);
+    wrapped.extend_from_slice(&ciphertext);
+    Ok(wrapped)
+}
+
+/// 6. Buka bungkus (dekripsi) kunci privat menggunakan KEK dengan AES-256-GCM
+pub fn unwrap_private_key(wrapped_key: &[u8], kek: &[u8; 32]) -> Result<Vec<u8>, &'static str> {
+    if wrapped_key.len() < 13 {
+        return Err("Data kunci privat terenkripsi rusak atau terlalu pendek");
+    }
+    let (nonce_bytes, ciphertext) = wrapped_key.split_at(12);
+    let cipher = Aes256Gcm::new_from_slice(kek).map_err(|_| "KEK AES-256 tidak valid")?;
+    let nonce = Nonce::from_slice(nonce_bytes);
+
+    cipher
+        .decrypt(nonce, ciphertext)
+        .map_err(|_| "Gagal membuka kunci privat: password/KEK salah atau data korup")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,7 +196,6 @@ mod tests {
         let keys = generate_user_pqc_keys();
         let rahasia = b"Dokumen Rahasia Negara & Kunci Master Cloud Storage 2026!";
 
-        // Enkripsi & Tanda Tangani
         let terenkripsi = encrypt_and_sign_pqe(
             rahasia,
             &keys.kem_encaps_key,
@@ -160,7 +203,6 @@ mod tests {
         )
         .expect("Enkripsi PQE gagal");
 
-        // Verifikasi & Dekripsi
         let hasil_dekripsi = verify_and_decrypt_pqe(
             &terenkripsi,
             &keys.kem_decaps_key,
@@ -169,5 +211,19 @@ mod tests {
         .expect("Dekripsi PQE gagal");
 
         assert_eq!(rahasia.to_vec(), hasil_dekripsi);
+    }
+
+    #[test]
+    fn test_zero_knowledge_key_wrapping() {
+        let keys = generate_user_pqc_keys();
+        let salt = b"0123456789abcdef";
+        let kek = derive_kek_from_password("PasswordSuperKuat2026!", salt).expect("KEK gagal");
+
+        let wrapped_dk = wrap_private_key(&keys.kem_decaps_key, &kek).expect("Wrap DK gagal");
+        let unwrapped_dk = unwrap_private_key(&wrapped_dk, &kek).expect("Unwrap DK gagal");
+        assert_eq!(keys.kem_decaps_key, unwrapped_dk);
+
+        let kek_salah = derive_kek_from_password("PasswordSalah", salt).expect("KEK gagal");
+        assert!(unwrap_private_key(&wrapped_dk, &kek_salah).is_err());
     }
 }
